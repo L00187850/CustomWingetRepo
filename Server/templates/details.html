@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Package Manager</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-900 text-white p-10">
+    <div class="max-w-6xl mx-auto grid grid-cols-4 gap-8">
+        <div class="col-span-1">
+            <a href="/" class="text-blue-400 mb-6 block">&larr; Back to Menu</a>
+            <h2 class="text-xl font-bold mb-4">Packages</h2>
+            <form action="/create-package/{{ repo_id }}" method="post" class="mb-4 bg-slate-800 p-3 rounded border border-slate-700">
+                <input type="text" name="name" placeholder="Package Name" class="w-full bg-slate-900 p-1 mb-1 rounded text-sm">
+                <input type="text" name="publisher" placeholder="Publisher" class="w-full bg-slate-900 p-1 mb-2 rounded text-sm">
+                <button type="submit" class="w-full bg-blue-600 py-1 rounded text-sm font-bold">Create Package</button>
+            </form>
+            <div class="space-y-2">
+                {% for pkg, data in packages.items() %}
+                <button onclick="showPkg('{{ pkg }}')" class="w-full text-left p-3 bg-slate-800 rounded border border-slate-700 hover:bg-slate-700 text-sm">
+                    {{ data.meta.name }}
+                </button>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="col-span-3 bg-slate-800 p-8 rounded-xl border border-slate-700">
+            <h1 id="pkgTitle" class="text-3xl font-bold mb-6">Select a Package</h1>
+            <div id="versionSection" class="hidden">
+                <form action="#" method="post" id="versionForm" enctype="multipart/form-data" class="bg-slate-900 p-6 rounded-lg mb-8 border border-slate-700">
+                    <h3 class="font-bold mb-4 text-emerald-400">Add New Version</h3>
+                    <input type="text" name="version" placeholder="Version" class="w-full bg-slate-800 p-2 mb-2 rounded">
+                    <input type="file" name="file" class="w-full mb-2">
+                    <button type="submit" class="bg-emerald-600 px-6 py-2 rounded font-bold text-sm">Upload</button>
+                </form>
+                <div id="versionList" class="space-y-2"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="manifestModal" class="hidden fixed inset-0 bg-black/80 flex items-center justify-center p-4">
+        <div class="bg-slate-800 p-6 rounded-xl w-full max-w-lg border border-blue-500 max-h-[90vh] overflow-y-auto">
+            <h2 class="text-xl font-bold mb-4 text-blue-400">Edit Manifest</h2>
+            <form id="manifestForm" method="post" action="" class="space-y-3">
+                <div class="grid grid-cols-2 gap-2">
+                    <div><label class="text-[10px] uppercase text-slate-400">Identifier</label><input type="text" name="PackageIdentifier" id="field_id" class="w-full bg-slate-900 p-1.5 rounded"></div>
+                    <div><label class="text-[10px] uppercase text-slate-400">Version</label><input type="text" name="PackageVersion" id="field_version" class="w-full bg-slate-900 p-1.5 rounded"></div>
+                </div>
+                <div><label class="text-[10px] uppercase text-slate-400">SHA256</label><input type="text" name="InstallerSha256" id="field_sha" class="w-full bg-slate-900 p-1.5 rounded"></div>
+                <div><label class="text-[10px] uppercase text-slate-400">Installer URL</label><input type="text" name="InstallerUrl" id="field_url" class="w-full bg-slate-900 p-1.5 rounded"></div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div><label class="text-[10px] uppercase text-slate-400">Architecture</label><input type="text" name="Architecture" id="field_arch" class="w-full bg-slate-900 p-1.5 rounded"></div>
+                    <div><label class="text-[10px] uppercase text-slate-400">Scope</label><input type="text" name="Scope" id="field_scope" class="w-full bg-slate-900 p-1.5 rounded"></div>
+                    <div><label class="text-[10px] uppercase text-slate-400">Type</label><input type="text" name="InstallerType" id="field_type" class="w-full bg-slate-900 p-1.5 rounded"></div>
+                    <div><label class="text-[10px] uppercase text-slate-400">Locale</label><input type="text" name="Locale" id="field_locale" class="w-full bg-slate-900 p-1.5 rounded"></div>
+                </div>
+                <div><label class="text-[10px] uppercase text-slate-400">Silent Switch</label><input type="text" name="SilentSwitch" id="field_silent" class="w-full bg-slate-900 p-1.5 rounded"></div>
+                <div><label class="text-[10px] uppercase text-slate-400">Log Switch</label><input type="text" name="LogSwitch" id="field_log" class="w-full bg-slate-900 p-1.5 rounded"></div>
+                <button type="submit" class="bg-blue-600 w-full py-2 rounded font-bold mt-4">Save Changes</button>
+                <a id="downloadLink" href="#" class="block text-center bg-slate-700 w-full py-2 rounded font-bold mt-2 hover:bg-slate-600">Download YAML</a>
+                <button type="button" onclick="document.getElementById('manifestModal').classList.add('hidden')" class="w-full text-center text-slate-400 py-2">Close</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const packages = {{ packages | tojson }};
+        function showPkg(pkgName) {
+            document.getElementById('pkgTitle').innerText = packages[pkgName].meta.name;
+            document.getElementById('versionSection').classList.remove('hidden');
+            document.getElementById('versionForm').action = '/add-version/{{ repo_id }}/' + pkgName;
+            const list = document.getElementById('versionList');
+            list.innerHTML = '';
+            packages[pkgName].versions.forEach(v => {
+                list.innerHTML += `<div class="p-3 bg-slate-700 rounded flex justify-between items-center">
+                    <span class="font-mono">Version: ${v}</span>
+                    <button onclick="viewManifest('${pkgName}', '${v}')" class="text-xs bg-blue-600 px-3 py-1 rounded">Edit</button>
+                </div>`;
+            });
+        }
+        async function viewManifest(pkg, ver) {
+            const res = await fetch(`/repo/{{ repo_id }}/${pkg}/${ver}/manifest`);
+            const data = await res.json();
+            const m = data.content;
+            document.getElementById('field_id').value = m.PackageIdentifier || '';
+            document.getElementById('field_version').value = m.PackageVersion || '';
+            if(m.Installers && m.Installers.length > 0) {
+                const ins = m.Installers[0];
+                document.getElementById('field_sha').value = ins.InstallerSha256 || '';
+                document.getElementById('field_url').value = ins.InstallerUrl || '';
+                document.getElementById('field_arch').value = ins.Architecture || '';
+                document.getElementById('field_scope').value = ins.Scope || '';
+                document.getElementById('field_type').value = ins.InstallerType || '';
+                document.getElementById('field_locale').value = ins.Locale || '';
+            }
+            if(m.InstallerSwitches) {
+                document.getElementById('field_silent').value = m.InstallerSwitches.Silent || '';
+                document.getElementById('field_log').value = m.InstallerSwitches.Log || '';
+            }
+            document.getElementById('manifestForm').action = `/repo/{{ repo_id }}/${pkg}/${ver}/update-manifest`;
+            document.getElementById('downloadLink').href = `/repo/{{ repo_id }}/${pkg}/${ver}/download-manifest`;
+            document.getElementById('manifestModal').classList.remove('hidden');
+        }
+    </script>
+</body>
+</html>

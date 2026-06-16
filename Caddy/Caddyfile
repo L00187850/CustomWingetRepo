@@ -1,0 +1,5 @@
+localhost {
+    reverse_proxy /v1.0/* localhost:3000
+    root * C:\CustomWinGet\Packages
+    file_server
+}
